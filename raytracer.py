@@ -210,5 +210,5 @@ class GlassRaytracer:
 
         hdr = self.aplly_bloom(env_color)
         mapped = (hdr*(2.51*hdr + 0.03))/(hdr*(2.43 * hdr +0.59)+0.14)
-        srgb = np.power(np.clip(mapped, 0.0,1.0). 1.0/2.2)
+        srgb = np.power(np.clip(mapped, 0.0,1.0), 1.0/2.2)
         return (srgb * 255).astype(np.uint8)
