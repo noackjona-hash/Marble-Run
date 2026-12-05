@@ -32,5 +32,6 @@ class GlassRaytracer:
         t2= -b + sqrt_disc
         t=np.where(t1>1e-4,t1,np.where(t2>1e-4,t2,np.inf))
         return np.where(hit,2,np.inf)
+    
 
         
