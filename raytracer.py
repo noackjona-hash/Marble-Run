@@ -204,7 +204,7 @@ class GlassRaytracer:
         for i, tp in enumerate(trail_points):
             alpha = (i+1)/max(len(trail_points),1)
             r_trail = ball_radius * 0.45 * alpha
-            t_tr = self.intersect_sphere(ray_o ray_d, tp, r_trail)
+            t_tr = self.intersect_sphere(ray_o, ray_d, tp, r_trail)
             mask_tr = np.isfinite(t_tr) & (~hit_ball)
             env_color[mask_tr] += ball_tint * (0.35 * alpha)
 
