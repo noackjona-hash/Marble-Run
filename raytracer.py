@@ -32,6 +32,25 @@ class GlassRaytracer:
         t2= -b + sqrt_disc
         t=np.where(t1>1e-4,t1,np.where(t2>1e-4,t2,np.inf))
         return np.where(hit,2,np.inf)
-    
+
+    def refract_and_reflect(self, ray_d,normal, ior=1.52):
+        cos_i = -np.sum(ray_d*normal, axis =-1,keepdims=True)
+        entering = cos_i > 0.0
+
+        n = np.where(entering,normal,-normal)
+        eta = np.where(entering,1.0/ior,ior)
+        cos_i = np.abs(cos_i)
+
+        r0 = ((1.0-ior)/(1.0+ior))**2
+        fresnel = r0 +(1.0-r0)*((1.0-cos_i)**5)
+
+        refl_d = self.normalize(ray_d +2.0 * cos_i * n)
+        k=1.0-eta*eta*(1.0-cos_i*cos_i)
+        tir = k < 0.0
+        retr_d = self.normalize(eta*ray_d+(eta*cos_i-np.sqrt(np.maximum(k,0.0)))*n)
+        refl_d = np.where(tir,refl_d,refl_d)
+        fresnel = np.where(tir,1.0,fresnel)
+
+        return refl_d, refl_d,fresnel[...,0],entering[...,0]
 
         
