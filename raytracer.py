@@ -132,27 +132,27 @@ class GlassRaytracer:
 
         return np.where(hit_any[..., None], obj_color, bg_color)
 
-    def apply_bloom(self, img_float, threshold=0.85, itensity=0.55):
-        bright = np.maximum(img_float-threshlod,0.0)
+    def apply_bloom(self, img_float, threshold=0.85, intensity=0.55):
+        bright = np.maximum(img_float - threshold, 0.0)
         blur = bright.copy()
         for _ in range(3):
-            pad_x =np.pad(blur,((0,0),(4,4),(0,0)),mode="edge")
-            blur= (
-                pad_x[:,:-8]
-                +pad_x[:,2:-6]
-                +pad_x[:,4:-4]
-                +pad_x[:,6:-2]
-                +pad_x[:,8:]
-            )/5.0
+            pad_x = np.pad(blur, ((0, 0), (4, 4), (0, 0)), mode="edge")
+            blur = (
+                pad_x[:, :-8]
+                + pad_x[:, 2:-6]
+                + pad_x[:, 4:-4]
+                + pad_x[:, 6:-2]
+                + pad_x[:, 8:]
+            ) / 5.0
 
-        return img_float + blur*itensity
+        return img_float + blur * intensity
 
     def render_frame(
-            self,cam_pos,ball_pos,ball_radius,ball_tint,bumpers,trail_points
+        self, cam_pos, ball_pos, ball_radius, ball_tint, bumpers, trail_points
     ):
-        ray_o = np.broadcast_to(cam_pos, (self.h, self.w,3)).copy()
+        ray_o = np.broadcast_to(cam_pos, (self.h, self.w, 3)).copy()
         ray_d = self.dir_template.copy()
-        light_dir = self.normalize(np.array([-0.4,0.85,-0.5], dtype=np.float32))
+        light_dir = self.normalize(np.array([-0.4, 0.85, -0.5], dtype=np.float32))
 
         t_ball = self.intersect_sphere(ray_o, ray_d, ball_pos, ball_radius)
         hit_ball = np.isfinite(t_ball)
@@ -160,55 +160,53 @@ class GlassRaytracer:
 
         if np.any(hit_ball):
             idx = np.where(hit_ball)
-            p_in = ray_o[idx]+t_ball[idx][..., None] *ray_d[idx]
+            p_in = ray_o[idx] + t_ball[idx][..., None] * ray_d[idx]
             n_in = self.normalize(p_in - ball_pos)
 
-            refl_d, refr_in_d, fresnel_in,_=self.refract_and_reflect(
-                ray_d[idx],n_in,ior=1.52
+            refl_d, refr_in_d, fresnel_in, _ = self.refract_and_reflect(
+                ray_d[idx], n_in, ior=1.52
             )
 
-            p_in_offset = p_in + refr_in_d *1e-3
+            p_in_offset = p_in + refr_in_d * 1e-3
             t_inside = self.intersect_sphere(
                 p_in_offset, refr_in_d, ball_pos, ball_radius
             )
 
-            p_out = p_in_offset + t_inside[...,None]*refr_in_d
+            p_out = p_in_offset + t_inside[..., None] * refr_in_d
             n_out = self.normalize(p_out - ball_pos)
 
-            _, refr_out_d, _,_ = self.refract_and_reflect(
-                refr_in_d,n_out,ior=1.52
+            _, refr_out_d, _, _ = self.refract_and_reflect(
+                refr_in_d, n_out, ior=1.52
             )
 
             col_refl = self.trace_environment(
-                p_in + n_in * 1e-3, refl_d ,bumpers,light_dir
+                p_in + n_in * 1e-3, refl_d, bumpers, light_dir
             )
 
-            col_refl = self.trace_environment(
-                p_out + n_out * 1e-3, refr_out_d,bumpers,light_dir
+            col_refr = self.trace_environment(
+                p_out + n_out * 1e-3, refr_out_d, bumpers, light_dir
             )
 
-
-            absorption = np.exp(-t_inside[..., None]*(1.0 - ball_tint)*1.4)
-            col_refr= col_refr * absorption
+            absorption = np.exp(-t_inside[..., None] * (1.0 - ball_tint) * 1.4)
+            col_refr = col_refr * absorption
 
             half_vec = self.normalize(light_dir - ray_d[idx])
             glint = (
-                np.maximum(np.sum(n_in*half_vec, axis=-1,keepdims=True), 0.0)**90
-            )*1.8
-
+                np.maximum(np.sum(n_in * half_vec, axis=-1, keepdims=True), 0.0) ** 90
+            ) * 1.8
 
             f = fresnel_in[..., None]
-            glass_color = col_refl * f + col_refr * (1.0-f)+glint
+            glass_color = col_refl * f + col_refr * (1.0 - f) + glint
             env_color[idx] = glass_color
 
         for i, tp in enumerate(trail_points):
-            alpha = (i+1)/max(len(trail_points),1)
+            alpha = (i + 1) / max(len(trail_points), 1)
             r_trail = ball_radius * 0.45 * alpha
             t_tr = self.intersect_sphere(ray_o, ray_d, tp, r_trail)
             mask_tr = np.isfinite(t_tr) & (~hit_ball)
             env_color[mask_tr] += ball_tint * (0.35 * alpha)
 
-        hdr = self.aplly_bloom(env_color)
-        mapped = (hdr*(2.51*hdr + 0.03))/(hdr*(2.43 * hdr +0.59)+0.14)
-        srgb = np.power(np.clip(mapped, 0.0,1.0), 1.0/2.2)
+        hdr = self.apply_bloom(env_color)
+        mapped = (hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14)
+        srgb = np.power(np.clip(mapped, 0.0, 1.0), 1.0 / 2.2)
         return (srgb * 255).astype(np.uint8)
