@@ -82,4 +82,48 @@ class GlassRaytracer:
 
         return refl_d, refl_d,fresnel[...,0],entering[...,0]
 
+
+    def trace_enviroment(self, ray_o, ray_d, bumpers, light_dir):
+        shape = ray_d.shape[:-1]
+        best_t = np.full(shape,np.inf,dtype=np.float32)
+        best_n = np.zeros_like(ray_d)
+        best_albedo = np.zeros_like(ray_d)
+        best_emissive = np.zeros_like(ray_d)
+
+        for b in bumpers:
+            t_box,n_box = self.intersect_obb(ray_o, ray_d,b["pos"],b["half_extents"],b["rot_T"])
+
+            mask = t_box<best_t
+            best_t=np.where(mask,t_box, best_t)
+            best_n = np.where(mask[...,None],n_box,best_n)
+            best_albedo = np.where(mask[...,None],b["color"]*0.35, best_albedo)
+            best_emissive= np.where(
+                mask[...,None],b["color"]*b["glow"], best_emissive
+            )
+
+        hit_any = np.isfinite(best_t)
+        diff = np.maximum(np.sum(best_n*light_dir,axis=-1, keepdims=True), 0.12)
+        half_vec = self.normalize(light_dir - ray_d)
+        spec = np.maximum(np.sum(best_n*half_vec,axis=-1,keepdims=True),0.0)**32
+
+        obj_color = best_albedo * diff +spec*0.4 + best_emissive
+
+        sky_t = np.clip(ray_d[...,1]*0.5+0.5,0.0,1.0)[...,None]
+        bg_top = np.array([0.04,0.02,0.10],dtype=np.float32)
+        bg_bot = np.array([0.14,0.03,0.18], dtype=np.float32)
+        bg_color= bg_bot*(1.0 -sky_t)+bg_top*sky_t
+
+        grid_mask = ray_d[...,2]>0.1
+
+        t_bg =np.where(grid_mask,14.0/np.maximum(ray_d[...,2],0.1),0.0)
+        bg_pos = ray_o + t_bg[...,None]*ray_d
+        gx=np.abs((bg_pos[...,0]%2.0)-1.0)>0.96
+        gy=np.abs((bg_pos[...,1]%2.0)-1.0)>0.96
+        grid_line=(gx | gy) & grid_mask
+        bg_color = np.where(
+            grid_line[...,None], bg_color + np.array([0.15,0.05,0.25]),bg_color
+        )
+
+        return np.where(hit_any[...,None], obj_color)
+
         
