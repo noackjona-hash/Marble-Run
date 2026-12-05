@@ -131,3 +131,18 @@ class GlassRaytracer:
         )
 
         return np.where(hit_any[..., None], obj_color, bg_color)
+
+    def apply_bloom(self, img_float, threshold=0.85, itensity=0.55):
+        bright = np.maximum(img_float-threshlod,0.0)
+        blur = bright.copy()
+        for _ in range(3):
+            pad_x =np.pad(blur,((0,0),(4,4)(0,0)),mode="edge")
+            blur= (
+                pad_x[:,:-8]
+                +pad_x[:,2:-6]
+                +pad_x[:,4:-4]
+                +pad_x[:,6:-2]
+                +pad_x[:,8:]
+            )/5.0
+
+        return img_float + blur*itensity
