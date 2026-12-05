@@ -83,7 +83,7 @@ class GlassRaytracer:
         return refl_d, refl_d,fresnel[...,0],entering[...,0]
 
 
-    def trace_enviroment(self, ray_o, ray_d, bumpers, light_dir):
+    def trace_environment(self, ray_o, ray_d, bumpers, light_dir):
         shape = ray_d.shape[:-1]
         best_t = np.full(shape,np.inf,dtype=np.float32)
         best_n = np.zeros_like(ray_d)
