@@ -8,8 +8,8 @@ ray_o =np.zeros((960,540,3),dtype=np.float32)
 ray_d = rt.dir_template
 c= np.array([0.0,0.0,4.2], dtype=np.float32)
 r = 1.15
-tint = np.array([0.25,0.85,1.0],dtype=np.float32)
-light = rt.normalize(np.array([-0.4,0.85,-0.5],dtype=np.float32))
+tint = np.array([0.1,0.35,1.0],dtype=np.float32)
+light = rt.normalize(np.array([-0.4,0.1,-0.5],dtype=np.float32))
 
 def bg(rd):
     gx=np.floor(rd[...,0]/np.maximum(rd[...,2],0.1)*4.0)
